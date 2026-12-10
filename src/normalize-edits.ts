@@ -5,6 +5,7 @@
 import type { RawHashlineEdit } from "./types.js"
 import type { HashlineEdit } from "./types.js"
 import { getRefPattern } from "./validation.js"
+import { NIBBLE_STR } from "./constants.js"
 
 export function normalizeHashlineEdits(rawEdits: RawHashlineEdit[], hashLength: number = 2): HashlineEdit[] {
   const refPattern = getRefPattern(hashLength)
@@ -46,8 +47,12 @@ function normalizeLines(lines: string | string[] | null | undefined): string | s
 
 function validateRef(ref: string, pattern: RegExp): void {
   if (!ref.match(pattern)) {
+    // A hash with characters outside the alphabet is not a stale anchor, but the
+    // old message called it a format error while the format looked fine, so the
+    // model retried the same wrong string. Name the alphabet instead.
     throw new Error(
-      `Invalid LINE#ID format: "${ref}". Expected format: "LINE#ID" (e.g., "42#ZP")`,
+      `Invalid LINE#ID: "${ref}". An anchor is "LINE#ID" where ID uses only the letters ${NIBBLE_STR} (e.g. "42#ZP"). ` +
+        `Copy the tag from the read output instead of guessing it.`,
     )
   }
 }

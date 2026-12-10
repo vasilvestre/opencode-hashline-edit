@@ -11,6 +11,7 @@ export function computeLineHash(content: string, hashLength: number = DEFAULT_HA
   for (let i = 0; i < content.length; i++) {
     hash = ((hash << 5) - hash + content.charCodeAt(i)) | 0
   }
+  hash = avalanche(hash)
   const dict = buildHashDict(hashLength)
   const high = (hash >>> 4) & 0x0f
   const low = hash & 0x0f
@@ -18,9 +19,24 @@ export function computeLineHash(content: string, hashLength: number = DEFAULT_HA
   if (hashLength === 2) {
     return `${NIBBLE_STR[high & 0x0f]}${NIBBLE_STR[low & 0x0f]}`
   }
-  // For 3-4 chars, use more of the hash
-  const hashStr = hash.toString(16).padStart(8, "0")
+  // For 3-4 chars, use more of the hash. >>> 0 keeps the hex unsigned: a negative
+  // hash formats with a leading "-", which the anchor pattern rejects.
+  const hashStr = (hash >>> 0).toString(16).padStart(8, "0")
   return hashStr.slice(-hashLength).toUpperCase().replace(/[0-9A-F]/g, (c) => NIBBLE_STR[parseInt(c, 16) % NIBBLE_STR.length])
+}
+
+// The bare 31-multiplier hash cancels case flips. A char code difference of 32
+// at position i contributes 32 * 31^i, and 31 is -1 modulo 8, so for every
+// even-length word the sum is a multiple of 256: "path" and "PATH" hashed the
+// same, and a stale anchor passed validation on content that had changed case.
+// One avalanche round scatters that difference across the bits we read back.
+function avalanche(hash: number): number {
+  hash ^= hash >>> 16
+  hash = Math.imul(hash, 0x85ebca6b)
+  hash ^= hash >>> 13
+  hash = Math.imul(hash, 0xc2b2ae35)
+  hash ^= hash >>> 16
+  return hash | 0
 }
 
 export function computeContextHash(lines: string[], lineIndex: number, hashLength: number = DEFAULT_HASH_LENGTH): string {

@@ -2,6 +2,7 @@
  * Normalize raw hashline edits to internal format
  */
 import { getRefPattern } from "./validation.js";
+import { NIBBLE_STR } from "./constants.js";
 export function normalizeHashlineEdits(rawEdits, hashLength = 2) {
     const refPattern = getRefPattern(hashLength);
     return rawEdits.map((raw) => {
@@ -47,7 +48,11 @@ function normalizeLines(lines) {
 }
 function validateRef(ref, pattern) {
     if (!ref.match(pattern)) {
-        throw new Error(`Invalid LINE#ID format: "${ref}". Expected format: "LINE#ID" (e.g., "42#ZP")`);
+        // A hash with characters outside the alphabet is not a stale anchor, but the
+        // old message called it a format error while the format looked fine, so the
+        // model retried the same wrong string. Name the alphabet instead.
+        throw new Error(`Invalid LINE#ID: "${ref}". An anchor is "LINE#ID" where ID uses only the letters ${NIBBLE_STR} (e.g. "42#ZP"). ` +
+            `Copy the tag from the read output instead of guessing it.`);
     }
 }
 //# sourceMappingURL=normalize-edits.js.map
