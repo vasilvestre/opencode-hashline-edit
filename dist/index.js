@@ -10,6 +10,8 @@ import { executeHashlineEditTool } from "./hashline-edit-executor.js";
 import { HASHLINE_EDIT_DESCRIPTION } from "./tool-description.js";
 import { tagReadContent } from "./read-anchors.js";
 import { DEFAULT_CONFIG } from "./constants.js";
+import { withEditHint } from "./edit-nudge.js";
+import { countLineDiffs, generateUnifiedDiff } from "./diff-utils.js";
 const TOOL_NAME = "hashline_edit";
 export default Plugin.define({
     id: "hashline-edit",
@@ -18,6 +20,9 @@ export default Plugin.define({
             editor.add({
                 name: TOOL_NAME,
                 description: HASHLINE_EDIT_DESCRIPTION,
+                // Native, not code-mode: a tool the model only reaches through
+                // `execute` gets ignored next to `edit`.
+                options: { codemode: false },
                 input: {
                     type: "object",
                     properties: {
@@ -79,8 +84,30 @@ export default Plugin.define({
                     required: ["filePath"],
                 },
                 execute: async (input, toolContext) => {
+                    const filePath = input.filePath;
+                    const before = await readFile(filePath, "utf-8").catch(() => "");
                     const result = await executeHashlineEditTool(input, toolContext, ctx);
-                    return { content: result };
+                    // A returned "Error:" string renders as a success card with no output, so
+                    // neither the model nor the user can tell a failure from an edit. Throw:
+                    // the card turns red and the message is the output.
+                    if (result.startsWith("Error: "))
+                        throw new Error(result.slice("Error: ".length));
+                    const after = await readFile(filePath, "utf-8").catch(() => "");
+                    return {
+                        content: result,
+                        // The TUI builds a tool card from metadata.files, the shape `edit` returns.
+                        // Without it the card shows the call and no output at all.
+                        metadata: {
+                            files: [
+                                {
+                                    file: filePath,
+                                    patch: generateUnifiedDiff(before, after, filePath),
+                                    status: before === "" ? "created" : after === "" ? "deleted" : "modified",
+                                    ...countLineDiffs(before, after),
+                                },
+                            ],
+                        },
+                    };
                 },
             });
             editor.update("read", (tool) => {
@@ -88,6 +115,19 @@ export default Plugin.define({
                 tool.execute = async (input, context) => {
                     const result = await execute(input, context);
                     return withAnchors(result, input);
+                };
+            });
+            editor.update("edit", (tool) => {
+                const execute = tool.execute;
+                tool.description +=
+                    "\nWhen your read output shows LINE#ID anchors for the file, prefer hashline_edit: it rejects a stale anchor instead of failing to match text.";
+                tool.execute = async (input, context) => {
+                    try {
+                        return await execute(input, context);
+                    }
+                    catch (error) {
+                        throw withEditHint(error);
+                    }
                 };
             });
         });
