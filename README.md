@@ -16,6 +16,12 @@ LINE#ID edit tool for OpenCode v2 — safe, hash-validated line-based file editi
 ## Installation
 
 ```bash
+opencode plugin add @vasilvestre/opencode-hashline-edit
+```
+
+Or install the package yourself, then list it in `plugins` in `opencode.jsonc`:
+
+```bash
 npm install @vasilvestre/opencode-hashline-edit
 ```
 
