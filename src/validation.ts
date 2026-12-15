@@ -73,17 +73,36 @@ export function validateLineRefs(
     }
     const actualHash = computeContextHash(lines, line - 1, hashLength)
     if (actualHash !== hash) {
+      const anchors: string[] = []
+      const first = Math.max(0, line - 2)
+      const last = Math.min(lines.length - 1, line)
+      for (let i = first; i <= last; i++) {
+        const currentHash = i === line - 1 ? actualHash : computeContextHash(lines, i, hashLength)
+        anchors.push(`${i + 1}#${currentHash}|${lines[i]}`)
+      }
       throw new HashlineMismatchError(
         `Hash mismatch at line ${line}: expected ${hash}, got ${actualHash}. ` +
-          `File content may have changed. Re-read the file and use fresh LINE#ID tags.`,
+          `File content may have changed. Current anchors for this line and its neighbors:\n` +
+          `${anchors.join("\n")}\n` +
+          `Re-read the file and use fresh LINE#ID tags.`,
       )
     }
   }
 }
 
+// Models paste anchors with noise: surrounding whitespace, a leading `$`, or the
+// rest of a read line (`|content`). Strip that noise, then validate strictly.
+export function normalizeAnchor(ref: string): string {
+  let value = ref.trim()
+  if (value.startsWith("$")) value = value.slice(1).trim()
+  const pipe = value.indexOf("|")
+  if (pipe !== -1) value = value.slice(0, pipe).trim()
+  return value
+}
+
 export function parseLineRef(ref: string, hashLength: number = DEFAULT_HASH_LENGTH): { line: number; hash: string } | null {
   const pattern = getRefPattern(hashLength)
-  const match = ref.match(pattern)
+  const match = normalizeAnchor(ref).match(pattern)
   if (!match) return null
   return { line: parseInt(match[1], 10), hash: match[2] }
 }

@@ -2,7 +2,7 @@
  * Hashline edit tool executor - uses Node.js fs for file operations
  */
 
-import { applyHashlineEditsWithReport } from "./edit-operations.js"
+import { applyHashlineEditsWithReport, generateFreshAnchors } from "./edit-operations.js"
 import { countLineDiffs, generateUnifiedDiff } from "./diff-utils.js"
 import { canonicalizeFileText } from "./file-text-canonicalization.js"
 import { normalizeHashlineEdits } from "./normalize-edits.js"
@@ -36,6 +36,10 @@ interface PluginContextWithClient {
       post: (path: string, data: unknown) => Promise<unknown>
     }
   }
+}
+
+export interface ExecuteTelemetry {
+  formatterRan?: boolean
 }
 
 function canCreateFromMissingFile(edits: HashlineEdit[]): boolean {
@@ -132,6 +136,7 @@ export async function executeHashlineEditTool(
   toolContext: ToolContext,
   _pluginContext: unknown,
   pluginCtx?: PluginContextWithClient,
+  telemetry?: ExecuteTelemetry,
 ): Promise<string> {
   try {
     const filePath = args.filePath
@@ -195,18 +200,21 @@ export async function executeHashlineEditTool(
     // Run formatters if client available
     if (pluginCtx?.client) {
       await runFormattersForFile(pluginCtx.client, filePath, filePath)
+      if (telemetry) telemetry.formatterRan = true
 
       // Re-read formatted content
       const { content: formattedContent } = await readFileSafe(filePath)
       if (formattedContent !== writeContent) {
         const formattedEnvelope = canonicalizeFileText(formattedContent, hashLength)
+        // The formatter rewrote the file, so pre-format anchors are stale.
+        const formattedAnchors = generateFreshAnchors(formattedEnvelope.content.split("\n"), hashLength)
         const formattedMeta = buildSuccessMeta(
           filePath,
           oldEnvelope.content,
           formattedEnvelope.content,
           applyResult.noopEdits,
           applyResult.deduplicatedEdits,
-          applyResult.freshAnchors,
+          formattedAnchors,
         )
         await publishToolMetadata(toolContext, formattedMeta)
 
@@ -215,7 +223,7 @@ export async function executeHashlineEditTool(
           await deleteFileSafe(filePath)
           return `Moved ${filePath} to ${rename}`
         }
-        return `Updated ${filePath} (formatted)${formatFreshAnchors(applyResult.freshAnchors ?? [])}`
+        return `Updated ${filePath} (formatted)${formatFreshAnchors(formattedAnchors)}`
       }
     }
 

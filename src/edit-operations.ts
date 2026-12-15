@@ -20,7 +20,7 @@ function arraysEqual(a: string[], b: string[]): boolean {
   return true
 }
 
-function generateFreshAnchors(lines: string[], hashLength: number): Array<{ line: number; hash: string; content: string }> {
+export function generateFreshAnchors(lines: string[], hashLength: number): Array<{ line: number; hash: string; content: string }> {
   return lines.map((line, index) => ({
     line: index + 1,
     hash: computeContextHash(lines, index, hashLength),

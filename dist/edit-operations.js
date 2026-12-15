@@ -11,7 +11,7 @@ function arraysEqual(a, b) {
     }
     return true;
 }
-function generateFreshAnchors(lines, hashLength) {
+export function generateFreshAnchors(lines, hashLength) {
     return lines.map((line, index) => ({
         line: index + 1,
         hash: computeContextHash(lines, index, hashLength),

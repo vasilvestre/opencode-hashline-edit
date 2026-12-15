@@ -1,7 +1,7 @@
 /**
  * Hashline edit tool executor - uses Node.js fs for file operations
  */
-import { applyHashlineEditsWithReport } from "./edit-operations.js";
+import { applyHashlineEditsWithReport, generateFreshAnchors } from "./edit-operations.js";
 import { countLineDiffs, generateUnifiedDiff } from "./diff-utils.js";
 import { canonicalizeFileText } from "./file-text-canonicalization.js";
 import { normalizeHashlineEdits } from "./normalize-edits.js";
@@ -85,7 +85,7 @@ async function renameFileSafe(from, to) {
     await fsRename(from, to);
 }
 // VERSION MARKER: 2026-10-30-v2-node-fs
-export async function executeHashlineEditTool(args, toolContext, _pluginContext, pluginCtx) {
+export async function executeHashlineEditTool(args, toolContext, _pluginContext, pluginCtx, telemetry) {
     try {
         const filePath = args.filePath;
         const { delete: deleteMode, rename, hashLength = DEFAULT_CONFIG.hashLength } = args;
@@ -138,18 +138,22 @@ export async function executeHashlineEditTool(args, toolContext, _pluginContext,
         // Run formatters if client available
         if (pluginCtx?.client) {
             await runFormattersForFile(pluginCtx.client, filePath, filePath);
+            if (telemetry)
+                telemetry.formatterRan = true;
             // Re-read formatted content
             const { content: formattedContent } = await readFileSafe(filePath);
             if (formattedContent !== writeContent) {
                 const formattedEnvelope = canonicalizeFileText(formattedContent, hashLength);
-                const formattedMeta = buildSuccessMeta(filePath, oldEnvelope.content, formattedEnvelope.content, applyResult.noopEdits, applyResult.deduplicatedEdits, applyResult.freshAnchors);
+                // The formatter rewrote the file, so pre-format anchors are stale.
+                const formattedAnchors = generateFreshAnchors(formattedEnvelope.content.split("\n"), hashLength);
+                const formattedMeta = buildSuccessMeta(filePath, oldEnvelope.content, formattedEnvelope.content, applyResult.noopEdits, applyResult.deduplicatedEdits, formattedAnchors);
                 await publishToolMetadata(toolContext, formattedMeta);
                 if (rename && rename !== filePath) {
                     await writeFileSafe(rename, formattedContent);
                     await deleteFileSafe(filePath);
                     return `Moved ${filePath} to ${rename}`;
                 }
-                return `Updated ${filePath} (formatted)${formatFreshAnchors(applyResult.freshAnchors ?? [])}`;
+                return `Updated ${filePath} (formatted)${formatFreshAnchors(formattedAnchors)}`;
             }
         }
         if (rename && rename !== filePath) {

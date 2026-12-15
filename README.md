@@ -129,6 +129,38 @@ Use these fresh anchors directly in the next edit call without re-reading.
 ### Configuration Options (via args)
 - `hashLength`: 2-4 (default: 2) — characters per line hash
 
+### Plugin options (in `opencode.jsonc`)
+
+The plugin accepts a `log` option for opt-in JSONL metrics:
+
+```jsonc
+{
+  "plugins": [
+    {
+      "package": "@vasilvestre/opencode-hashline-edit",
+      "options": { "log": true }
+    }
+  ]
+}
+```
+
+- Absent or empty: no file is written.
+- `true` or `"1"`: append to `~/.local/share/opencode/plugin-metrics.jsonl`.
+- Any other string: append to that path.
+- The `OPENCODE_PLUGIN_LOG` environment variable sets the same value when the
+  option is absent.
+
+Each execute call appends one JSON line. The line holds no file contents and no
+full file path:
+
+```json
+{"ts":"2026-12-15T10:00:00.000Z","plugin":"opencode-hashline-edit","event":"execute","outcome":"error","errorCode":"anchor_mismatch","editCount":1,"ops":["replace"],"formatterRan":false}
+```
+
+`errorCode` appears only when `outcome` is `"error"`. Its values are
+`anchor_mismatch`, `anchor_format`, `missing_field`, `text_not_found`,
+`overlap`, `noop`, `file_not_found`, and `other`. Logging never throws.
+
 ## License
 
 MIT License

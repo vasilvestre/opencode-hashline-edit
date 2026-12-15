@@ -12,6 +12,7 @@ export declare function validateLineRefs(lines: string[], refs: Map<string, {
     line: number;
     hash: string;
 }>, hashLength?: number): void;
+export declare function normalizeAnchor(ref: string): string;
 export declare function parseLineRef(ref: string, hashLength?: number): {
     line: number;
     hash: string;

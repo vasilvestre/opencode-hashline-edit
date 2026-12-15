@@ -23,6 +23,9 @@ interface PluginContextWithClient {
         };
     };
 }
-export declare function executeHashlineEditTool(args: HashlineEditArgs, toolContext: ToolContext, _pluginContext: unknown, pluginCtx?: PluginContextWithClient): Promise<string>;
+export interface ExecuteTelemetry {
+    formatterRan?: boolean;
+}
+export declare function executeHashlineEditTool(args: HashlineEditArgs, toolContext: ToolContext, _pluginContext: unknown, pluginCtx?: PluginContextWithClient, telemetry?: ExecuteTelemetry): Promise<string>;
 export {};
 //# sourceMappingURL=hashline-edit-executor.d.ts.map

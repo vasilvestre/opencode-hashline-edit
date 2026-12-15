@@ -14,12 +14,15 @@ import { tagReadContent } from "./read-anchors.js"
 import { DEFAULT_CONFIG } from "./constants.js"
 import { withEditHint } from "./edit-nudge.js"
 import { countLineDiffs, generateUnifiedDiff } from "./diff-utils.js"
+import { classifyError, resolveLogPath, writePluginLog } from "./plugin-log.js"
+import type { ExecuteErrorCode } from "./plugin-log.js"
 
 const TOOL_NAME = "hashline_edit"
 
 export default Plugin.define({
   id: "hashline-edit",
   async setup(ctx) {
+    const logPath = resolveLogPath(ctx.options?.log)
     const registration = await ctx.tool.transform((editor) => {
       editor.add({
         name: TOOL_NAME,
@@ -88,28 +91,47 @@ export default Plugin.define({
           required: ["filePath"],
         },
         execute: async (input, toolContext) => {
-          const filePath = (input as any).filePath as string
-          const before = await readFile(filePath, "utf-8").catch(() => "")
-          const result = await executeHashlineEditTool(input as any, toolContext, ctx as any)
-          // A returned "Error:" string renders as a success card with no output, so
-          // neither the model nor the user can tell a failure from an edit. Throw:
-          // the card turns red and the message is the output.
-          if (result.startsWith("Error: ")) throw new Error(result.slice("Error: ".length))
-          const after = await readFile(filePath, "utf-8").catch(() => "")
-          return {
-            content: result,
-            // The TUI builds a tool card from metadata.files, the shape `edit` returns.
-            // Without it the card shows the call and no output at all.
-            metadata: {
-              files: [
-                {
-                  file: filePath,
-                  patch: generateUnifiedDiff(before, after, filePath),
-                  status: before === "" ? "created" : after === "" ? "deleted" : "modified",
-                  ...countLineDiffs(before, after),
-                },
-              ],
-            },
+          const telemetry: { formatterRan: boolean } = { formatterRan: false }
+          const rawEdits = (input as { edits?: Array<{ op?: unknown }> }).edits
+          const edits = Array.isArray(rawEdits) ? rawEdits : []
+          const ops = edits.map((edit) => (typeof edit?.op === "string" ? edit.op : String(edit?.op ?? "")))
+          let errorCode: ExecuteErrorCode | undefined
+          try {
+            const filePath = (input as any).filePath as string
+            const before = await readFile(filePath, "utf-8").catch(() => "")
+            const result = await executeHashlineEditTool(input as any, toolContext, ctx as any, undefined, telemetry)
+            // A returned "Error:" string renders as a success card with no output, so
+            // neither the model nor the user can tell a failure from an edit. Throw:
+            // the card turns red and the message is the output.
+            if (result.startsWith("Error: ")) throw new Error(result.slice("Error: ".length))
+            const after = await readFile(filePath, "utf-8").catch(() => "")
+            return {
+              content: result,
+              // The TUI builds a tool card from metadata.files, the shape `edit` returns.
+              // Without it the card shows the call and no output at all.
+              metadata: {
+                files: [
+                  {
+                    file: filePath,
+                    patch: generateUnifiedDiff(before, after, filePath),
+                    status: before === "" ? "created" : after === "" ? "deleted" : "modified",
+                    ...countLineDiffs(before, after),
+                  },
+                ],
+              },
+            }
+          } catch (error) {
+            errorCode = classifyError(error)
+            throw error
+          } finally {
+            writePluginLog(logPath, {
+              event: "execute",
+              outcome: errorCode ? "error" : "ok",
+              ...(errorCode ? { errorCode } : {}),
+              editCount: edits.length,
+              ops,
+              formatterRan: telemetry.formatterRan,
+            })
           }
         },
       })
