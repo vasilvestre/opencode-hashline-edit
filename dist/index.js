@@ -12,12 +12,13 @@ import { tagReadContent } from "./read-anchors.js";
 import { DEFAULT_CONFIG } from "./constants.js";
 import { withEditHint } from "./edit-nudge.js";
 import { countLineDiffs, generateUnifiedDiff } from "./diff-utils.js";
-import { classifyError, resolveLogPath, writePluginLog } from "./plugin-log.js";
+import { makeLogger } from "@vasilvestre/opencode-plugin-kit";
+import { classifyError } from "./plugin-log.js";
 const TOOL_NAME = "hashline_edit";
 export default Plugin.define({
     id: "hashline-edit",
     async setup(ctx) {
-        const logPath = resolveLogPath(ctx.options?.log);
+        const log = makeLogger("opencode-hashline-edit", ctx.options);
         const registration = await ctx.tool.transform((editor) => {
             editor.add({
                 name: TOOL_NAME,
@@ -122,8 +123,7 @@ export default Plugin.define({
                         throw error;
                     }
                     finally {
-                        writePluginLog(logPath, {
-                            event: "execute",
+                        log("execute", {
                             outcome: errorCode ? "error" : "ok",
                             ...(errorCode ? { errorCode } : {}),
                             editCount: edits.length,
