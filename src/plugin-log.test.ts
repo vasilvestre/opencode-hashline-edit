@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs"
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { homedir, tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
@@ -85,12 +85,20 @@ describe("writePluginLog", () => {
       ops: [],
       formatterRan: false,
     })).not.toThrow()
-    expect(() => writePluginLog("/proc/nope/events.jsonl", {
-      event: "execute",
-      outcome: "ok",
-      editCount: 0,
-      ops: [],
-      formatterRan: false,
-    })).not.toThrow()
+    const dir = mkdtempSync(join(tmpdir(), "hashline-log-"))
+    const blocker = join(dir, "blocker")
+    writeFileSync(blocker, "")
+    try {
+      // A file used as a parent directory fails fast on every Node version.
+      expect(() => writePluginLog(join(blocker, "events.jsonl"), {
+        event: "execute",
+        outcome: "ok",
+        editCount: 0,
+        ops: [],
+        formatterRan: false,
+      })).not.toThrow()
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })
