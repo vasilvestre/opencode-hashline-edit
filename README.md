@@ -11,6 +11,7 @@ LINE#ID edit tool for OpenCode v2 — safe, hash-validated line-based file editi
 - **Safety**: Overlap detection, no-op detection (3-strike loop guard), deduplication
 - **Chained edits**: Fresh anchors returned after successful edit — no re-read needed
 - **Formatters**: Auto-runs configured formatters after write
+- **Scoped to editing agents**: Read-only agents get no anchors and no `hashline_edit` tool
 - **OpenCode v2 native**: Uses `/api/fs/read` and `/api/experimental/fs/write`
 
 ## Installation
@@ -66,6 +67,34 @@ When you read a file, each line comes back as `LINE#ID|content`:
 
 The hash covers the line and its neighbors. It is 2 characters by default; pass `hashLength: 3` or `4` for longer hashes.
 The tag never appears in the file on disk: the tool strips it before editing and writes the plain content back.
+
+## Agent scope
+
+Only sessions that can edit get anchors and the `hashline_edit` tool. The plugin listens to the `context` hook and marks a session read-only in two cases:
+
+- The agent id is one of the built-in read-only agents: `explore`, `librarian`, `reviewer`, `preplanner`, `planner`, `architecture-consultant`, `multimodal-looker`.
+- The session tool map exists and holds none of `edit`, `write`, `patch`.
+
+For a read-only session, the plugin removes `hashline_edit` from the tool map and leaves the `read` output without anchors. Editing sessions keep the current behavior.
+
+The plugin fails open. When the context event has no tool map, or the session id is unknown at read time, the session keeps anchors and the tool.
+
+Two plugin options override the decision. Both accept an array of agent ids or a comma-separated string. `includeAgents` wins over `skipAgents` and over the built-in list.
+
+```jsonc
+{
+  "plugins": [
+    {
+      "package": "@vasilvestre/opencode-hashline-edit",
+      "options": {
+        "skipAgents": ["build"],
+        "includeAgents": ["planner"]
+      }
+    }
+  ]
+}
+```
+
 ## Edit Examples
 
 ### Replace single line
@@ -160,6 +189,11 @@ full file path:
 `errorCode` appears only when `outcome` is `"error"`. Its values are
 `anchor_mismatch`, `anchor_format`, `missing_field`, `text_not_found`,
 `overlap`, `noop`, `file_not_found`, and `other`. Logging never throws.
+
+The plugin also accepts two agent scope options, described in the Agent scope section:
+
+- `skipAgents`: agent ids treated as read-only even when they can edit.
+- `includeAgents`: agent ids kept on the editing path, even when they match the built-in read-only list or appear in `skipAgents`.
 
 ## License
 

@@ -16,6 +16,7 @@ reproducing content.
 | Path | Role |
 | --- | --- |
 | `src/index.ts` | the plugin definition, the only entrypoint |
+| `src/agent-scope.ts` | decides whether a session is read-only, from the `context` hook |
 | `src/hashline-edit-executor.ts` | reads, validates, writes |
 | `src/edit-operations.ts` | apply, deduplicate, detect overlap |
 | `src/validation.ts` | hash computation and mismatch errors |
@@ -42,6 +43,12 @@ reproducing content.
   the tool exists to prevent.
 - **Three consecutive no-ops throw.** The guard stops a model looping on an edit
   that changes nothing.
+- **Read-only agents stay on the plain `read` path.** The `context` hook marks a
+  session read-only when the agent is in `READ_ONLY_AGENTS` or its tool map
+  lacks `edit`, `write` and `patch`. A read-only session gets no `LINE#ID`
+  anchors and no `hashline_edit` tool. Missing tool maps and unknown sessions
+  fail open: they keep the editing behavior. `skipAgents` and `includeAgents`
+  override the decision.
 - **`dist/` is git-ignored but published.** `files` in `package.json` does not
   list it, so npm packs it from the working tree. The release workflow builds
   before `npm publish`; a manual publish must run `npx tsc` first.

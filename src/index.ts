@@ -11,22 +11,26 @@ import { executeHashlineEditTool } from "./hashline-edit-executor.js"
 import type { ToolContext } from "./hashline-edit-executor.js"
 import { HASHLINE_EDIT_DESCRIPTION } from "./tool-description.js"
 import { tagReadContent } from "./read-anchors.js"
-import { DEFAULT_CONFIG } from "./constants.js"
+import { DEFAULT_CONFIG, HASHLINE_EDIT_TOOL_NAME } from "./constants.js"
+import { applyContextScope, SessionScope } from "./agent-scope.js"
 import { withEditHint } from "./edit-nudge.js"
 import { countLineDiffs, generateUnifiedDiff } from "./diff-utils.js"
 import { makeLogger } from "@vasilvestre/opencode-plugin-kit"
 import { classifyError } from "./plugin-log.js"
 import type { ExecuteErrorCode } from "./plugin-log.js"
 
-const TOOL_NAME = "hashline_edit"
-
 export default Plugin.define({
   id: "hashline-edit",
   async setup(ctx) {
     const log = makeLogger("opencode-hashline-edit", ctx.options)
+    const scope = new SessionScope()
+    const scopeOptions = {
+      skipAgents: ctx.options.skipAgents,
+      includeAgents: ctx.options.includeAgents,
+    }
     const registration = await ctx.tool.transform((editor) => {
       editor.add({
-        name: TOOL_NAME,
+        name: HASHLINE_EDIT_TOOL_NAME,
         description: HASHLINE_EDIT_DESCRIPTION,
         // Native, not code-mode: a tool the model only reaches through
         // `execute` gets ignored next to `edit`.
@@ -140,6 +144,8 @@ export default Plugin.define({
         const execute = tool.execute
         tool.execute = async (input, context) => {
           const result = await execute(input, context)
+          // Unknown sessions and missing session ids fail open: keep anchors.
+          if (scope.isReadOnly(context?.sessionID)) return result
           return withAnchors(result, input)
         }
       })
@@ -158,7 +164,15 @@ export default Plugin.define({
       })
     })
 
-    return () => registration.dispose()
+    const contextRegistration = await ctx.session.hook("context", (event) => {
+      applyContextScope(scope, event, scopeOptions)
+    })
+
+    return async () => {
+      scope.clear()
+      await contextRegistration.dispose()
+      await registration.dispose()
+    }
   },
 })
 

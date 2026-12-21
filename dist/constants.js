@@ -3,6 +3,7 @@
  * LINE#ID format: line number + 2-char content hash (configurable 2-4)
  */
 export const NIBBLE_STR = "ZPMQVRWSNKTXJBYH";
+export const HASHLINE_EDIT_TOOL_NAME = "hashline_edit";
 export const DEFAULT_HASH_LENGTH = 2;
 export const MIN_HASH_LENGTH = 2;
 export const MAX_HASH_LENGTH = 4;
