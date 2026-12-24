@@ -1,15 +1,20 @@
 import { isReplaceEdit, isAppendEdit, isPrependEdit, isReplaceTextEdit } from "./types.js";
 import { parseLineRef, computeContextHash } from "./validation.js";
+// One element per line, always: a line that hides a "\n" shifts every anchor
+// after it. [] stays empty, which is how a replace deletes.
+function toLines(newLines) {
+    return (Array.isArray(newLines) ? newLines : [newLines]).flatMap((line) => line.split("\n"));
+}
 export function applySetLine(lines, posRef, newLines, _options = {}) {
     const { hashLength = 2 } = _options;
     const parsed = parseLineRef(posRef, hashLength);
     if (!parsed)
         throw new Error(`Invalid pos ref: ${posRef}`);
     const { line } = parsed;
-    const linesArr = Array.isArray(newLines) ? newLines : newLines.split("\n");
+    const linesArr = toLines(newLines);
     const result = [...lines];
     if (line >= 1 && line <= result.length) {
-        result[line - 1] = linesArr.join("\n");
+        result.splice(line - 1, 1, ...linesArr);
     }
     else if (line === result.length + 1) {
         result.push(...linesArr);
@@ -30,7 +35,7 @@ export function applyReplaceLines(lines, posRef, endRef, newLines, _options = {}
     if (startLine < 1 || endLine > lines.length || startLine > endLine) {
         throw new Error(`Invalid range: ${startLine}-${endLine} (file has ${lines.length} lines)`);
     }
-    const linesArr = Array.isArray(newLines) ? newLines : newLines.split("\n");
+    const linesArr = toLines(newLines);
     const result = [...lines];
     result.splice(startLine - 1, endLine - startLine + 1, ...linesArr);
     return result;
@@ -41,7 +46,7 @@ export function applyInsertAfter(lines, posRef, newLines, _options = {}) {
     if (!parsed)
         throw new Error(`Invalid pos ref: ${posRef}`);
     const { line } = parsed;
-    const linesArr = Array.isArray(newLines) ? newLines : newLines.split("\n");
+    const linesArr = toLines(newLines);
     const result = [...lines];
     if (line >= 0 && line <= result.length) {
         result.splice(line, 0, ...linesArr);
@@ -57,7 +62,7 @@ export function applyInsertBefore(lines, posRef, newLines, _options = {}) {
     if (!parsed)
         throw new Error(`Invalid pos ref: ${posRef}`);
     const { line } = parsed;
-    const linesArr = Array.isArray(newLines) ? newLines : newLines.split("\n");
+    const linesArr = toLines(newLines);
     const result = [...lines];
     if (line >= 1 && line <= result.length + 1) {
         result.splice(line - 1, 0, ...linesArr);
@@ -68,11 +73,11 @@ export function applyInsertBefore(lines, posRef, newLines, _options = {}) {
     return result;
 }
 export function applyAppend(lines, newLines) {
-    const linesArr = Array.isArray(newLines) ? newLines : newLines.split("\n");
+    const linesArr = toLines(newLines);
     return [...lines, ...linesArr];
 }
 export function applyPrepend(lines, newLines) {
-    const linesArr = Array.isArray(newLines) ? newLines : newLines.split("\n");
+    const linesArr = toLines(newLines);
     return [...linesArr, ...lines];
 }
 export function applyReplaceText(lines, oldText, newText) {

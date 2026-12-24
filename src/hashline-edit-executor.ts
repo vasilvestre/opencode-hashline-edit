@@ -2,7 +2,8 @@
  * Hashline edit tool executor - uses Node.js fs for file operations
  */
 
-import { applyHashlineEditsWithReport, generateFreshAnchors } from "./edit-operations.js"
+import { renderFreshAnchors, trackChange } from "./changed-regions.js"
+import { applyHashlineEditsWithReport } from "./edit-operations.js"
 import { countLineDiffs, generateUnifiedDiff } from "./diff-utils.js"
 import { canonicalizeFileText } from "./file-text-canonicalization.js"
 import { normalizeHashlineEdits } from "./normalize-edits.js"
@@ -55,7 +56,7 @@ function buildSuccessMeta(
   afterContent: string,
   noopEdits: number,
   deduplicatedEdits: number,
-  freshAnchors?: Array<{ line: number; hash: string; content: string }>,
+  freshAnchors: string[],
 ) {
   const unifiedDiff = generateUnifiedDiff(beforeContent, afterContent, effectivePath)
   const { additions, deletions } = countLineDiffs(beforeContent, afterContent)
@@ -81,7 +82,7 @@ function buildSuccessMeta(
       noopEdits,
       deduplicatedEdits,
       firstChangedLine,
-      freshAnchors: freshAnchors?.map((a) => `${a.line}#${a.hash}|${a.content}`),
+      freshAnchors,
       filediff: {
         file: effectivePath,
         path: effectivePath,
@@ -95,10 +96,9 @@ function buildSuccessMeta(
   }
 }
 
-function formatFreshAnchors(anchors: Array<{ line: number; hash: string; content: string }>): string {
-  if (!anchors || anchors.length === 0) return ""
-  const lines = anchors.map((a) => `${a.line}#${a.hash}|${a.content}`)
-  return `\n--- Fresh Anchors ---\n${lines.join("\n")}`
+function formatFreshAnchors(anchors: string[]): string {
+  if (anchors.length === 0) return ""
+  return `\n--- Fresh Anchors ---\n${anchors.join("\n")}`
 }
 
 async function readFileSafe(path: string): Promise<{ exists: boolean; content: string }> {
@@ -207,7 +207,12 @@ export async function executeHashlineEditTool(
       if (formattedContent !== writeContent) {
         const formattedEnvelope = canonicalizeFileText(formattedContent, hashLength)
         // The formatter rewrote the file, so pre-format anchors are stale.
-        const formattedAnchors = generateFreshAnchors(formattedEnvelope.content.split("\n"), hashLength)
+        const formattedLines = formattedEnvelope.content.split("\n")
+        const formattedAnchors = renderFreshAnchors(
+          formattedLines,
+          trackChange([], oldEnvelope.content.split("\n"), formattedLines),
+          hashLength,
+        )
         const formattedMeta = buildSuccessMeta(
           filePath,
           oldEnvelope.content,
@@ -234,13 +239,14 @@ export async function executeHashlineEditTool(
     }
 
     const effectivePath = rename && rename !== filePath ? rename : filePath
+    const freshAnchors = renderFreshAnchors(canonicalNewContent.split("\n"), applyResult.regions, hashLength)
     const meta = buildSuccessMeta(
       effectivePath,
       oldEnvelope.content,
       canonicalNewContent,
       applyResult.noopEdits,
       applyResult.deduplicatedEdits,
-      applyResult.freshAnchors,
+      freshAnchors,
     )
 
     await publishToolMetadata(toolContext, meta)
@@ -249,7 +255,7 @@ export async function executeHashlineEditTool(
       return `Moved ${filePath} to ${rename}`
     }
 
-    return `Updated ${effectivePath}${formatFreshAnchors(applyResult.freshAnchors ?? [])}`
+    return `Updated ${effectivePath}${formatFreshAnchors(freshAnchors)}`
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
     if (error instanceof HashlineMismatchError) {

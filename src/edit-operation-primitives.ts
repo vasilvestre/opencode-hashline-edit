@@ -2,6 +2,12 @@ import type { HashlineEdit } from "./types.js"
 import { isReplaceEdit, isAppendEdit, isPrependEdit, isReplaceTextEdit } from "./types.js"
 import { parseLineRef, computeContextHash } from "./validation.js"
 
+// One element per line, always: a line that hides a "\n" shifts every anchor
+// after it. [] stays empty, which is how a replace deletes.
+function toLines(newLines: string | string[]): string[] {
+  return (Array.isArray(newLines) ? newLines : [newLines]).flatMap((line) => line.split("\n"))
+}
+
 export function applySetLine(
   lines: string[],
   posRef: string,
@@ -13,11 +19,11 @@ export function applySetLine(
   if (!parsed) throw new Error(`Invalid pos ref: ${posRef}`)
   const { line } = parsed
 
-  const linesArr = Array.isArray(newLines) ? newLines : newLines.split("\n")
+  const linesArr = toLines(newLines)
   const result = [...lines]
 
   if (line >= 1 && line <= result.length) {
-    result[line - 1] = linesArr.join("\n")
+    result.splice(line - 1, 1, ...linesArr)
   } else if (line === result.length + 1) {
     result.push(...linesArr)
   } else {
@@ -46,7 +52,7 @@ export function applyReplaceLines(
     throw new Error(`Invalid range: ${startLine}-${endLine} (file has ${lines.length} lines)`)
   }
 
-  const linesArr = Array.isArray(newLines) ? newLines : newLines.split("\n")
+  const linesArr = toLines(newLines)
   const result = [...lines]
 
   result.splice(startLine - 1, endLine - startLine + 1, ...linesArr)
@@ -65,7 +71,7 @@ export function applyInsertAfter(
   if (!parsed) throw new Error(`Invalid pos ref: ${posRef}`)
   const { line } = parsed
 
-  const linesArr = Array.isArray(newLines) ? newLines : newLines.split("\n")
+  const linesArr = toLines(newLines)
   const result = [...lines]
 
   if (line >= 0 && line <= result.length) {
@@ -88,7 +94,7 @@ export function applyInsertBefore(
   if (!parsed) throw new Error(`Invalid pos ref: ${posRef}`)
   const { line } = parsed
 
-  const linesArr = Array.isArray(newLines) ? newLines : newLines.split("\n")
+  const linesArr = toLines(newLines)
   const result = [...lines]
 
   if (line >= 1 && line <= result.length + 1) {
@@ -101,12 +107,12 @@ export function applyInsertBefore(
 }
 
 export function applyAppend(lines: string[], newLines: string | string[]): string[] {
-  const linesArr = Array.isArray(newLines) ? newLines : newLines.split("\n")
+  const linesArr = toLines(newLines)
   return [...lines, ...linesArr]
 }
 
 export function applyPrepend(lines: string[], newLines: string | string[]): string[] {
-  const linesArr = Array.isArray(newLines) ? newLines : newLines.split("\n")
+  const linesArr = toLines(newLines)
   return [...linesArr, ...lines]
 }
 

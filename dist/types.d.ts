@@ -2,6 +2,7 @@
  * Hashline edit types
  * Using explicit discriminated union with `op` as discriminant
  */
+import type { ChangedRegion } from "./changed-regions.js";
 export interface ReplaceEdit {
     op: "replace";
     pos: string;
@@ -36,11 +37,7 @@ export interface HashlineApplyReport {
     content: string;
     noopEdits: number;
     deduplicatedEdits: number;
-    freshAnchors?: Array<{
-        line: number;
-        hash: string;
-        content: string;
-    }>;
+    regions: ChangedRegion[];
 }
 export declare class HashlineMismatchError extends Error {
     constructor(message: string);

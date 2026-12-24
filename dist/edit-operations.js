@@ -1,5 +1,6 @@
 import { dedupeEdits } from "./edit-deduplication.js";
 import { collectLineRefs, detectOverlappingRanges, getEditLineNumber } from "./edit-ordering.js";
+import { trackChange } from "./changed-regions.js";
 import { applyAppend, applyInsertAfter, applyInsertBefore, applyPrepend, applyReplaceLines, applyReplaceText, applySetLine, } from "./edit-operation-primitives.js";
 import { validateLineRefs, computeContextHash } from "./validation.js";
 function arraysEqual(a, b) {
@@ -11,16 +12,9 @@ function arraysEqual(a, b) {
     }
     return true;
 }
-export function generateFreshAnchors(lines, hashLength) {
-    return lines.map((line, index) => ({
-        line: index + 1,
-        hash: computeContextHash(lines, index, hashLength),
-        content: line,
-    }));
-}
 export function applyHashlineEditsWithReport(content, edits, hashLength = 2) {
     if (edits.length === 0) {
-        return { content, noopEdits: 0, deduplicatedEdits: 0, freshAnchors: generateFreshAnchors(content.split("\n"), hashLength) };
+        return { content, noopEdits: 0, deduplicatedEdits: 0, regions: [] };
     }
     const dedupeResult = dedupeEdits(edits);
     const EDIT_PRECEDENCE = { replace: 0, append: 1, prepend: 2, replace_text: 3 };
@@ -32,6 +26,7 @@ export function applyHashlineEditsWithReport(content, edits, hashLength = 2) {
         return (EDIT_PRECEDENCE[a.op] ?? 3) - (EDIT_PRECEDENCE[b.op] ?? 3);
     });
     let noopEdits = 0;
+    let regions = [];
     let lines = content.length === 0 ? [] : content.split("\n");
     // Collect all refs for validation (only for anchor-based ops)
     const refs = collectLineRefs(sortedEdits);
@@ -51,6 +46,7 @@ export function applyHashlineEditsWithReport(content, edits, hashLength = 2) {
                     noopEdits++;
                     break;
                 }
+                regions = trackChange(regions, lines, next);
                 lines = next;
                 break;
             }
@@ -62,6 +58,7 @@ export function applyHashlineEditsWithReport(content, edits, hashLength = 2) {
                     noopEdits++;
                     break;
                 }
+                regions = trackChange(regions, lines, next);
                 lines = next;
                 break;
             }
@@ -73,6 +70,7 @@ export function applyHashlineEditsWithReport(content, edits, hashLength = 2) {
                     noopEdits++;
                     break;
                 }
+                regions = trackChange(regions, lines, next);
                 lines = next;
                 break;
             }
@@ -82,17 +80,17 @@ export function applyHashlineEditsWithReport(content, edits, hashLength = 2) {
                     noopEdits++;
                     break;
                 }
+                regions = trackChange(regions, lines, next);
                 lines = next;
                 break;
             }
         }
     }
-    const freshAnchors = generateFreshAnchors(lines, hashLength);
     return {
         content: lines.join("\n"),
         noopEdits,
         deduplicatedEdits: dedupeResult.deduplicatedEdits,
-        freshAnchors,
+        regions,
     };
 }
 export function applyHashlineEdits(content, edits, hashLength = 2) {

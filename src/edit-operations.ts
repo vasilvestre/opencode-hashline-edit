@@ -1,5 +1,7 @@
 import { dedupeEdits } from "./edit-deduplication.js"
 import { collectLineRefs, detectOverlappingRanges, getEditLineNumber } from "./edit-ordering.js"
+import { trackChange } from "./changed-regions.js"
+import type { ChangedRegion } from "./changed-regions.js"
 import type { HashlineEdit, HashlineApplyReport } from "./types.js"
 import {
   applyAppend,
@@ -20,21 +22,13 @@ function arraysEqual(a: string[], b: string[]): boolean {
   return true
 }
 
-export function generateFreshAnchors(lines: string[], hashLength: number): Array<{ line: number; hash: string; content: string }> {
-  return lines.map((line, index) => ({
-    line: index + 1,
-    hash: computeContextHash(lines, index, hashLength),
-    content: line,
-  }))
-}
-
 export function applyHashlineEditsWithReport(
   content: string,
   edits: HashlineEdit[],
   hashLength: number = 2,
 ): HashlineApplyReport {
   if (edits.length === 0) {
-    return { content, noopEdits: 0, deduplicatedEdits: 0, freshAnchors: generateFreshAnchors(content.split("\n"), hashLength) }
+    return { content, noopEdits: 0, deduplicatedEdits: 0, regions: [] }
   }
 
   const dedupeResult = dedupeEdits(edits)
@@ -48,6 +42,7 @@ export function applyHashlineEditsWithReport(
   })
 
   let noopEdits = 0
+  let regions: ChangedRegion[] = []
   let lines = content.length === 0 ? [] : content.split("\n")
 
   // Collect all refs for validation (only for anchor-based ops)
@@ -69,6 +64,7 @@ export function applyHashlineEditsWithReport(
           noopEdits++
           break
         }
+        regions = trackChange(regions, lines, next)
         lines = next
         break
       }
@@ -80,6 +76,7 @@ export function applyHashlineEditsWithReport(
           noopEdits++
           break
         }
+        regions = trackChange(regions, lines, next)
         lines = next
         break
       }
@@ -91,6 +88,7 @@ export function applyHashlineEditsWithReport(
           noopEdits++
           break
         }
+        regions = trackChange(regions, lines, next)
         lines = next
         break
       }
@@ -100,18 +98,18 @@ export function applyHashlineEditsWithReport(
           noopEdits++
           break
         }
+        regions = trackChange(regions, lines, next)
         lines = next
         break
       }
     }
   }
 
-  const freshAnchors = generateFreshAnchors(lines, hashLength)
   return {
     content: lines.join("\n"),
     noopEdits,
     deduplicatedEdits: dedupeResult.deduplicatedEdits,
-    freshAnchors,
+    regions,
   }
 }
 

@@ -1,7 +1,8 @@
 /**
  * Hashline edit tool executor - uses Node.js fs for file operations
  */
-import { applyHashlineEditsWithReport, generateFreshAnchors } from "./edit-operations.js";
+import { renderFreshAnchors, trackChange } from "./changed-regions.js";
+import { applyHashlineEditsWithReport } from "./edit-operations.js";
 import { countLineDiffs, generateUnifiedDiff } from "./diff-utils.js";
 import { canonicalizeFileText } from "./file-text-canonicalization.js";
 import { normalizeHashlineEdits } from "./normalize-edits.js";
@@ -39,7 +40,7 @@ function buildSuccessMeta(effectivePath, beforeContent, afterContent, noopEdits,
             noopEdits,
             deduplicatedEdits,
             firstChangedLine,
-            freshAnchors: freshAnchors?.map((a) => `${a.line}#${a.hash}|${a.content}`),
+            freshAnchors,
             filediff: {
                 file: effectivePath,
                 path: effectivePath,
@@ -53,10 +54,9 @@ function buildSuccessMeta(effectivePath, beforeContent, afterContent, noopEdits,
     };
 }
 function formatFreshAnchors(anchors) {
-    if (!anchors || anchors.length === 0)
+    if (anchors.length === 0)
         return "";
-    const lines = anchors.map((a) => `${a.line}#${a.hash}|${a.content}`);
-    return `\n--- Fresh Anchors ---\n${lines.join("\n")}`;
+    return `\n--- Fresh Anchors ---\n${anchors.join("\n")}`;
 }
 async function readFileSafe(path) {
     try {
@@ -145,7 +145,8 @@ export async function executeHashlineEditTool(args, toolContext, _pluginContext,
             if (formattedContent !== writeContent) {
                 const formattedEnvelope = canonicalizeFileText(formattedContent, hashLength);
                 // The formatter rewrote the file, so pre-format anchors are stale.
-                const formattedAnchors = generateFreshAnchors(formattedEnvelope.content.split("\n"), hashLength);
+                const formattedLines = formattedEnvelope.content.split("\n");
+                const formattedAnchors = renderFreshAnchors(formattedLines, trackChange([], oldEnvelope.content.split("\n"), formattedLines), hashLength);
                 const formattedMeta = buildSuccessMeta(filePath, oldEnvelope.content, formattedEnvelope.content, applyResult.noopEdits, applyResult.deduplicatedEdits, formattedAnchors);
                 await publishToolMetadata(toolContext, formattedMeta);
                 if (rename && rename !== filePath) {
@@ -162,12 +163,13 @@ export async function executeHashlineEditTool(args, toolContext, _pluginContext,
             return `Moved ${filePath} to ${rename}`;
         }
         const effectivePath = rename && rename !== filePath ? rename : filePath;
-        const meta = buildSuccessMeta(effectivePath, oldEnvelope.content, canonicalNewContent, applyResult.noopEdits, applyResult.deduplicatedEdits, applyResult.freshAnchors);
+        const freshAnchors = renderFreshAnchors(canonicalNewContent.split("\n"), applyResult.regions, hashLength);
+        const meta = buildSuccessMeta(effectivePath, oldEnvelope.content, canonicalNewContent, applyResult.noopEdits, applyResult.deduplicatedEdits, freshAnchors);
         await publishToolMetadata(toolContext, meta);
         if (rename && rename !== filePath) {
             return `Moved ${filePath} to ${rename}`;
         }
-        return `Updated ${effectivePath}${formatFreshAnchors(applyResult.freshAnchors ?? [])}`;
+        return `Updated ${effectivePath}${formatFreshAnchors(freshAnchors)}`;
     }
     catch (error) {
         const message = error instanceof Error ? error.message : String(error);
