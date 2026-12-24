@@ -5,6 +5,7 @@ import { renderFreshAnchors, trackChange } from "./changed-regions.js";
 import { applyHashlineEditsWithReport } from "./edit-operations.js";
 import { countLineDiffs, generateUnifiedDiff } from "./diff-utils.js";
 import { canonicalizeFileText } from "./file-text-canonicalization.js";
+import { followMessageEdits, recordMessageEdit } from "./message-snapshot.js";
 import { normalizeHashlineEdits } from "./normalize-edits.js";
 import { HashlineMismatchError, NoopLoopError, checkNoopLoop, resetNoopLoop } from "./validation.js";
 import { runFormattersForFile } from "./formatter-trigger.js";
@@ -111,7 +112,9 @@ export async function executeHashlineEditTool(args, toolContext, _pluginContext,
             return `Successfully deleted ${filePath}`;
         }
         const oldEnvelope = canonicalizeFileText(rawOldContent);
-        const applyResult = applyHashlineEditsWithReport(oldEnvelope.content, edits, hashLength);
+        const messageID = toolContext.messageID;
+        const placed = followMessageEdits(filePath, messageID, oldEnvelope.content, edits, hashLength);
+        const applyResult = applyHashlineEditsWithReport(oldEnvelope.content, placed, hashLength);
         const canonicalNewContent = applyResult.content;
         // Noop loop guard
         if (canonicalNewContent === oldEnvelope.content && !rename) {
@@ -137,6 +140,7 @@ export async function executeHashlineEditTool(args, toolContext, _pluginContext,
         const writeContent = rawOldContent.includes("\r\n") ? canonicalNewContent.replace(/\n/g, "\r\n") : canonicalNewContent;
         // Write file using Node.js fs
         await writeFileSafe(filePath, writeContent);
+        recordMessageEdit(filePath, messageID, oldEnvelope.content, canonicalNewContent, applyResult.origins);
         // Run formatters if client available
         if (pluginCtx?.client) {
             await runFormattersForFile(pluginCtx.client, filePath, filePath);

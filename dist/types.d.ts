@@ -38,6 +38,8 @@ export interface HashlineApplyReport {
     noopEdits: number;
     deduplicatedEdits: number;
     regions: ChangedRegion[];
+    /** For each line of the new content, its 0-based line in the old one. null when an edit wrote it. */
+    origins: Array<number | null>;
 }
 export declare class HashlineMismatchError extends Error {
     constructor(message: string);

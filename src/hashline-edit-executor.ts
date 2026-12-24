@@ -6,6 +6,7 @@ import { renderFreshAnchors, trackChange } from "./changed-regions.js"
 import { applyHashlineEditsWithReport } from "./edit-operations.js"
 import { countLineDiffs, generateUnifiedDiff } from "./diff-utils.js"
 import { canonicalizeFileText } from "./file-text-canonicalization.js"
+import { followMessageEdits, recordMessageEdit } from "./message-snapshot.js"
 import { normalizeHashlineEdits } from "./normalize-edits.js"
 import type { RawHashlineEdit, HashlineEdit } from "./types.js"
 import { HashlineMismatchError, NoopLoopError, checkNoopLoop, resetNoopLoop } from "./validation.js"
@@ -169,7 +170,9 @@ export async function executeHashlineEditTool(
     }
 
     const oldEnvelope = canonicalizeFileText(rawOldContent)
-    const applyResult = applyHashlineEditsWithReport(oldEnvelope.content, edits, hashLength)
+    const messageID = toolContext.messageID
+    const placed = followMessageEdits(filePath, messageID, oldEnvelope.content, edits, hashLength)
+    const applyResult = applyHashlineEditsWithReport(oldEnvelope.content, placed, hashLength)
     const canonicalNewContent = applyResult.content
 
     // Noop loop guard
@@ -198,6 +201,7 @@ export async function executeHashlineEditTool(
 
     // Write file using Node.js fs
     await writeFileSafe(filePath, writeContent)
+    recordMessageEdit(filePath, messageID, oldEnvelope.content, canonicalNewContent, applyResult.origins)
 
     // Run formatters if client available
     if (pluginCtx?.client) {
