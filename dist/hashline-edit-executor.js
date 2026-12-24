@@ -132,7 +132,9 @@ export async function executeHashlineEditTool(args, toolContext, _pluginContext,
         }
         // Successful edit - reset noop loop counter
         resetNoopLoop(filePath);
-        const writeContent = canonicalNewContent;
+        // Edits work on "\n". Give the file its own line endings back, or one edit
+        // rewrites every line.
+        const writeContent = rawOldContent.includes("\r\n") ? canonicalNewContent.replace(/\n/g, "\r\n") : canonicalNewContent;
         // Write file using Node.js fs
         await writeFileSafe(filePath, writeContent);
         // Run formatters if client available
