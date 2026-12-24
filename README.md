@@ -2,6 +2,8 @@
 
 LINE#ID edit tool for OpenCode v2 — safe, hash-validated line-based file editing.
 
+This project is not built by the OpenCode team and is not affiliated with it in any way.
+
 ## Features
 
 - **LINE#ID addressing**: Each line identified by `line#hash` (e.g., `42#ZP`), configurable 2-4 chars
