@@ -30,6 +30,16 @@ exactly the expected one.
   tool. `edit` gains as much from the same advice.
 - `hashline_edit` is then as fast or faster, and cheaper except on the large file.
 
+### Twelve calls in one message
+
+The `parallel` arm, 15 trials per model and version.
+
+| Version | muse: passed, refused calls | deepseek: passed, refused calls |
+| --- | --- | --- |
+| Before 1.4.0, calls overwrite each other | 8 of 15, 22% | 8 of 15, 11% |
+| 1.4.0, calls wait for each other | 15 of 15, 40% | 15 of 15, 36% |
+| 1.5.0, line numbers follow | 15 of 15, 1% | 15 of 15, 0% |
+
 What this does not say: the twelve changes are known in advance and sit in one
 file. Real work finds them one by one. Five trials only show large differences.
 

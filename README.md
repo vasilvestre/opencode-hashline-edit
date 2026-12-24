@@ -142,6 +142,7 @@ Two plugin options override the decision. Both accept an array of agent ids or a
 - **No-op detection**: Reports edits that produce no changes; 3 consecutive no-ops throws error
 - **Bottom-up application**: Line numbers stay valid during batch edits
 - **One edit at a time per file**: calls sent together on one file wait for each other, `edit` included
+- **Calls of one message share one view of the file**: line numbers follow the edits of the calls before. A replaced line, or a change from elsewhere, is still refused
 - **Line endings kept**: a CRLF file stays CRLF
 - **Strict patch content**: Rejects diff markers or display prefixes
 
