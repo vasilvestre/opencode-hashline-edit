@@ -1,1 +1,1 @@
-{"version":3,"file":"file-text-canonicalization.d.ts","sourceRoot":"","sources":["../src/file-text-canonicalization.ts"],"names":[],"mappings":"AAAA;;GAEG;AAIH,MAAM,WAAW,iBAAiB;IAChC,OAAO,EAAE,MAAM,CAAA;IACf,UAAU,EAAE,GAAG,CAAC,MAAM,EAAE,MAAM,CAAC,CAAA;CAChC;AAED,wBAAgB,oBAAoB,CAAC,UAAU,EAAE,MAAM,EAAE,UAAU,GAAE,MAAU,GAAG,iBAAiB,CA0BlG"}
+{"version":3,"file":"file-text-canonicalization.d.ts","sourceRoot":"","sources":["../src/file-text-canonicalization.ts"],"names":[],"mappings":"AAAA;;;GAGG;AACH,wBAAgB,oBAAoB,CAAC,UAAU,EAAE,MAAM,GAAG;IAAE,OAAO,EAAE,MAAM,CAAA;CAAE,CAE5E"}

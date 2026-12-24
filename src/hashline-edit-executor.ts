@@ -168,7 +168,7 @@ export async function executeHashlineEditTool(
       return `Successfully deleted ${filePath}`
     }
 
-    const oldEnvelope = canonicalizeFileText(rawOldContent, hashLength)
+    const oldEnvelope = canonicalizeFileText(rawOldContent)
     const applyResult = applyHashlineEditsWithReport(oldEnvelope.content, edits, hashLength)
     const canonicalNewContent = applyResult.content
 
@@ -207,7 +207,7 @@ export async function executeHashlineEditTool(
       // Re-read formatted content
       const { content: formattedContent } = await readFileSafe(filePath)
       if (formattedContent !== writeContent) {
-        const formattedEnvelope = canonicalizeFileText(formattedContent, hashLength)
+        const formattedEnvelope = canonicalizeFileText(formattedContent)
         // The formatter rewrote the file, so pre-format anchors are stale.
         const formattedLines = formattedEnvelope.content.split("\n")
         const formattedAnchors = renderFreshAnchors(

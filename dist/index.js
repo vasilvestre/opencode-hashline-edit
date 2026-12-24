@@ -5,6 +5,7 @@
  * Uses LINE#ID format: line number + 2-char content hash (e.g., "42#ZP")
  */
 import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
 import { Plugin } from "@opencode/plugin";
 import { executeHashlineEditTool } from "./hashline-edit-executor.js";
 import { HASHLINE_EDIT_DESCRIPTION } from "./tool-description.js";
@@ -12,6 +13,7 @@ import { tagReadContent } from "./read-anchors.js";
 import { DEFAULT_CONFIG, HASHLINE_EDIT_TOOL_NAME } from "./constants.js";
 import { applyContextScope, SessionScope } from "./agent-scope.js";
 import { EDIT_NUDGE, withEditHint } from "./edit-nudge.js";
+import { withFileLock } from "./file-lock.js";
 import { countLineDiffs, generateUnifiedDiff } from "./diff-utils.js";
 import { makeLogger, makeRollout } from "@vasilvestre/opencode-plugin-kit";
 import { classifyError } from "./plugin-log.js";
@@ -21,6 +23,8 @@ export default Plugin.define({
         const log = makeLogger("opencode-hashline-edit", ctx.options);
         const isOn = makeRollout("opencode-hashline-edit", ctx, log);
         const scope = new SessionScope();
+        // ponytail: two symlinks to one file are two locks, use realpath if it shows
+        const lock = (path, task) => path ? withFileLock(resolve(ctx.location?.directory ?? "", path), task) : task();
         const scopeOptions = {
             skipAgents: ctx.options.skipAgents,
             includeAgents: ctx.options.includeAgents,
@@ -92,7 +96,7 @@ export default Plugin.define({
                     },
                     required: ["filePath"],
                 },
-                execute: async (input, toolContext) => {
+                execute: (input, toolContext) => lock(readPathOf(input), async () => {
                     const telemetry = { formatterRan: false };
                     const rawEdits = input.edits;
                     const edits = Array.isArray(rawEdits) ? rawEdits : [];
@@ -137,7 +141,7 @@ export default Plugin.define({
                             formatterRan: telemetry.formatterRan,
                         });
                     }
-                },
+                }),
             });
             editor.update("read", (tool) => {
                 const execute = tool.execute;
@@ -156,7 +160,7 @@ export default Plugin.define({
                 tool.description += EDIT_NUDGE;
                 tool.execute = async (input, context) => {
                     try {
-                        return await execute(input, context);
+                        return await lock(readPathOf(input), () => execute(input, context));
                     }
                     catch (error) {
                         throw (await isOn(context?.sessionID)) ? withEditHint(error) : error;

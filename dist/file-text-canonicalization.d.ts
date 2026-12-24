@@ -1,9 +1,8 @@
 /**
- * File text canonicalization - normalizes line endings and extracts hashline tags
+ * Line endings become "\n". The rest is left alone, LINE#ID text included: it is
+ * the content of the file, for example in the docs of this plugin.
  */
-export interface CanonicalEnvelope {
+export declare function canonicalizeFileText(rawContent: string): {
     content: string;
-    lineHashes: Map<number, string>;
-}
-export declare function canonicalizeFileText(rawContent: string, hashLength?: number): CanonicalEnvelope;
+};
 //# sourceMappingURL=file-text-canonicalization.d.ts.map
