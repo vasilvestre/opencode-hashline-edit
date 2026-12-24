@@ -141,17 +141,20 @@ Two plugin options override the decision. Both accept an array of agent ids or a
 - **Deduplication**: Removes duplicate edits automatically
 - **No-op detection**: Reports edits that produce no changes; 3 consecutive no-ops throws error
 - **Bottom-up application**: Line numbers stay valid during batch edits
+- **One edit at a time per file**: calls sent together on one file wait for each other, `edit` included
+- **Line endings kept**: a CRLF file stays CRLF
 - **Strict patch content**: Rejects diff markers or display prefixes
 
 ## Chained Edits
 
-After a successful edit, the result includes fresh LINE#ID anchors for the changed region:
+After a successful edit, the result includes fresh LINE#ID anchors around each change, and says how far the other lines moved:
 ```
 Updated src/file.ts
 --- Fresh Anchors ---
 42#ZP|function bar() {
 43#KT|  return 42
 44#WS|}
+... lines 45 to the end: same IDs, line numbers moved by +1
 ```
 Use these fresh anchors directly in the next edit call without re-reading.
 
