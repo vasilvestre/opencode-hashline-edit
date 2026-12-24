@@ -92,3 +92,9 @@ describe("replacing one line", () => {
     expect(run(lines, [{ op: "replace", pos: at(lines, 2), lines: "" }]).after).toEqual(["line 1", "", "line 3"])
   })
 })
+
+it("reports every wrong anchor of a batch at once", () => {
+  const lines = file(50)
+  const edits = [10, 30].map((n) => ({ op: "replace", pos: `${n}#${at(lines, n + 1).split("#")[1]}`, lines: "x" }))
+  expect(() => run(lines, edits)).toThrow(/line (10|30): [^]*line (10|30): [^]*\n10#[^]*\n30#/)
+})

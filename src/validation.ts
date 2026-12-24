@@ -65,6 +65,10 @@ export function validateLineRefs(
   refs: Map<string, { line: number; hash: string }>,
   hashLength: number = DEFAULT_HASH_LENGTH,
 ): void {
+  // Report every wrong anchor at once: a model that learns them one by one
+  // sends the whole batch again each time.
+  const wrong: string[] = []
+  const shown = new Set<number>()
   for (const [ref, { line, hash }] of refs) {
     if (line < 1 || line > lines.length) {
       throw new HashlineMismatchError(
@@ -72,22 +76,18 @@ export function validateLineRefs(
       )
     }
     const actualHash = computeContextHash(lines, line - 1, hashLength)
-    if (actualHash !== hash) {
-      const anchors: string[] = []
-      const first = Math.max(0, line - 2)
-      const last = Math.min(lines.length - 1, line)
-      for (let i = first; i <= last; i++) {
-        const currentHash = i === line - 1 ? actualHash : computeContextHash(lines, i, hashLength)
-        anchors.push(`${i + 1}#${currentHash}|${lines[i]}`)
-      }
-      throw new HashlineMismatchError(
-        `Hash mismatch at line ${line}: expected ${hash}, got ${actualHash}. ` +
-          `File content may have changed. Current anchors for this line and its neighbors:\n` +
-          `${anchors.join("\n")}\n` +
-          `Re-read the file and use fresh LINE#ID tags.`,
-      )
-    }
+    if (actualHash === hash) continue
+    wrong.push(`Hash mismatch at line ${line}: expected ${hash}, got ${actualHash}.`)
+    for (let i = Math.max(0, line - 2); i <= Math.min(lines.length - 1, line); i++) shown.add(i)
   }
+  if (wrong.length === 0) return
+  const anchors = [...shown].sort((a, b) => a - b).map((i) => `${i + 1}#${computeContextHash(lines, i, hashLength)}|${lines[i]}`)
+  const place = wrong.length === 1 ? "this line and its neighbors" : "these lines and their neighbors"
+  throw new HashlineMismatchError(
+    `${wrong.join("\n")}\nFile content may have changed. Current anchors for ${place}:\n` +
+      `${anchors.join("\n")}\n` +
+      `Re-read the file and use fresh LINE#ID tags.`,
+  )
 }
 
 // Models paste anchors with noise: surrounding whitespace, a leading `$`, or the
