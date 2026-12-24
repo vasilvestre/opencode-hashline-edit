@@ -206,4 +206,38 @@ describe("plugin session scoping", () => {
     )
     expect(editing.content).toContain("|hello")
   })
+
+  it("leaves no trace of the plugin in the control group of a rollout", async () => {
+    const file = makeFile()
+    const harness = makeHarness({ rollout: 0 })
+    const failure = new Error("Could not find oldString in the file.")
+    harness.tools.edit.execute = async () => {
+      throw failure
+    }
+    await plugin.setup(harness.ctx as any)
+    expect(harness.tools.edit.description).not.toBe("edit")
+
+    const tools: Record<string, any> = {
+      edit: { description: harness.tools.edit.description },
+      [HASHLINE_EDIT_TOOL_NAME]: {},
+    }
+    await harness.fireContext({ sessionID: "ses-off", agent: "build", tools })
+
+    expect(tools).toEqual({ edit: { description: "edit" } })
+    const context = { sessionID: "ses-off" }
+    expect((await harness.tools.read.execute({ filePath: file }, context)).content).toBe("1: hello")
+    await expect(harness.tools.edit.execute({}, context)).rejects.toThrow(/file\.$/)
+  })
+
+  it("keeps the plugin whole in the other group of a rollout", async () => {
+    const file = makeFile()
+    const harness = makeHarness({ rollout: 100 })
+    await plugin.setup(harness.ctx as any)
+    const tools: Record<string, any> = { edit: {}, [HASHLINE_EDIT_TOOL_NAME]: {} }
+    await harness.fireContext({ sessionID: "ses-on", agent: "build", tools })
+
+    expect(tools).toHaveProperty(HASHLINE_EDIT_TOOL_NAME)
+    const result = await harness.tools.read.execute({ filePath: file }, { sessionID: "ses-on" })
+    expect(result.content).toContain("|hello")
+  })
 })

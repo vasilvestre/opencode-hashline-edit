@@ -192,6 +192,16 @@ full file path:
 `anchor_mismatch`, `anchor_format`, `missing_field`, `text_not_found`,
 `overlap`, `noop`, `file_not_found`, and `other`. Logging never throws.
 
+`rollout` gives the plugin to a share of sessions, to compare them with the rest:
+
+```jsonc
+"options": { "log": true, "rollout": 50 }
+```
+
+The other sessions see OpenCode without the plugin: no tool, no anchors, and the
+original `edit`. The draw never changes during a session, and subagents and forks
+follow the session they come from. Each session logs a `rollout` event with its group.
+
 The plugin also accepts two agent scope options, described in the Agent scope section:
 
 - `skipAgents`: agent ids treated as read-only even when they can edit.

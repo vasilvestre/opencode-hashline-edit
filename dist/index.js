@@ -11,14 +11,15 @@ import { HASHLINE_EDIT_DESCRIPTION } from "./tool-description.js";
 import { tagReadContent } from "./read-anchors.js";
 import { DEFAULT_CONFIG, HASHLINE_EDIT_TOOL_NAME } from "./constants.js";
 import { applyContextScope, SessionScope } from "./agent-scope.js";
-import { withEditHint } from "./edit-nudge.js";
+import { EDIT_NUDGE, withEditHint } from "./edit-nudge.js";
 import { countLineDiffs, generateUnifiedDiff } from "./diff-utils.js";
-import { makeLogger } from "@vasilvestre/opencode-plugin-kit";
+import { makeLogger, makeRollout } from "@vasilvestre/opencode-plugin-kit";
 import { classifyError } from "./plugin-log.js";
 export default Plugin.define({
     id: "hashline-edit",
     async setup(ctx) {
         const log = makeLogger("opencode-hashline-edit", ctx.options);
+        const isOn = makeRollout("opencode-hashline-edit", ctx, log);
         const scope = new SessionScope();
         const scopeOptions = {
             skipAgents: ctx.options.skipAgents,
@@ -145,25 +146,33 @@ export default Plugin.define({
                     // Unknown sessions and missing session ids fail open: keep anchors.
                     if (scope.isReadOnly(context?.sessionID))
                         return result;
+                    if (!(await isOn(context?.sessionID)))
+                        return result;
                     return withAnchors(result, input);
                 };
             });
             editor.update("edit", (tool) => {
                 const execute = tool.execute;
-                tool.description +=
-                    "\nWhen your read output shows LINE#ID anchors for the file, prefer hashline_edit: it rejects a stale anchor instead of failing to match text.";
+                tool.description += EDIT_NUDGE;
                 tool.execute = async (input, context) => {
                     try {
                         return await execute(input, context);
                     }
                     catch (error) {
-                        throw withEditHint(error);
+                        throw (await isOn(context?.sessionID)) ? withEditHint(error) : error;
                     }
                 };
             });
         });
-        const contextRegistration = await ctx.session.hook("context", (event) => {
+        const contextRegistration = await ctx.session.hook("context", async (event) => {
             applyContextScope(scope, event, scopeOptions);
+            if (await isOn(event.sessionID))
+                return;
+            // The control group of a rollout sees OpenCode as it is without the plugin.
+            delete event.tools?.[HASHLINE_EDIT_TOOL_NAME];
+            const edit = event.tools?.edit;
+            if (edit?.description)
+                edit.description = edit.description.replace(EDIT_NUDGE, "");
         });
         return async () => {
             scope.clear();
