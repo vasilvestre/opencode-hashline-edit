@@ -14,21 +14,22 @@ exactly the expected one.
 
 ## Results
 
-2026-12-24, OpenCode 2.6.3, five trials per file and arm. Medians per trial.
+2026-12-24, OpenCode 2.6.3, medians per trial. Five trials per
+file for the `edit` arms, fifteen for `hashline`, from three runs.
 
 | Model | File | `edit` | `edit-batch` | `hashline` |
 | --- | --- | --- | --- | --- |
-| muse-ember-1.1 | small | 22 s, $0.0017 | 5 s, $0.0013 | 4 s, $0.0009 |
-| muse-ember-1.1 | medium | 25 s, $0.0025 | 9 s, $0.0021 | 5 s, $0.0018 |
-| muse-ember-1.1 | large | 39 s, $0.0043 | 19 s, $0.0030 | 18 s, $0.0032 |
+| muse-ember-1.1 | small | 22 s, $0.0017 | 5 s, $0.0013 | 5 s, $0.0009 |
+| muse-ember-1.1 | medium | 25 s, $0.0025 | 9 s, $0.0021 | 10 s, $0.0019 |
+| muse-ember-1.1 | large | 39 s, $0.0043 | 19 s, $0.0030 | 16 s, $0.0032 |
 | deepseek-flash | small | 36 s, $0.0026 | 5 s, $0.0018 | 5 s, $0.0012 |
-| deepseek-flash | medium | 37 s, $0.0040 | 12 s, $0.0035 | 8 s, $0.0031 |
+| deepseek-flash | medium | 37 s, $0.0040 | 12 s, $0.0035 | 8 s, $0.0030 |
 | deepseek-flash | large | 57 s, $0.0080 | 41 s, $0.0070 | 31 s, $0.0082 |
 
 - Every trial of these three arms passed.
 - Most of the time saved comes from sending all the changes at once, not from the
   tool. `edit` gains as much from the same advice.
-- `hashline_edit` is then as fast or faster, and cheaper except on the large file.
+- `hashline_edit` is then about as fast or faster, and cheaper except on the large file.
 
 ### Twelve calls in one message
 
@@ -51,7 +52,7 @@ You need Docker, pearl, and a pearl suite whose `base` names your model.
 npx tsc
 python3 bench/prepare.py SUITE.json
 pearl run bench/.work/suite.json --name hashline
-python3 bench/report.py jobs/hashline
+python3 bench/report.py jobs/hashline          # --json pools several runs
 ```
 
 `prepare.py` builds the images and links the tasks into Harbor's cache, under

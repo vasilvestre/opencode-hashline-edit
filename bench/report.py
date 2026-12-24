@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Compares the arms of one or more runs: report.py RUN_DIR...
+"""Compares the arms of one or more runs: report.py [--json] RUN_DIR...
+
+--json pools the runs and prints one object per arm and file, for a results page.
 
 "failed" counts edit calls that ended in an error. Tokens, cost and time are
 medians per trial. "clean" is a trial that passed without one failed edit.
@@ -10,8 +12,9 @@ from pathlib import Path
 from statistics import median
 
 EDITS = ('edit', 'hashline_edit')
+as_json = '--json' in sys.argv
 rows = defaultdict(list)
-for run in map(Path, sys.argv[1:]):
+for run in (Path(a) for a in sys.argv[1:] if a != '--json'):
     for result in run.glob('*-s*/*__*/result.json'):
         trial = result.parent
         reward = ((json.loads(result.read_text()).get('verifier_result') or {}).get('rewards') or {}).get('reward')
@@ -42,8 +45,17 @@ for run in map(Path, sys.argv[1:]):
                     r['failed'] += part['state']['status'] == 'error'
         r['seconds'] = (max(times) - min(times)) / 1000 if times else 0
         arm, size = trial.parent.name.rsplit('-s', 1)[0], trial.name.split('__')[0]
-        rows[run.name, arm, size].append(r)
-        rows[run.name, arm, 'all'].append(r)
+        name = '' if as_json else run.name
+        rows[name, arm, size].append(r)
+        rows[name, arm, 'all'].append(r)
+
+if as_json:
+    for (_, arm, size), r in sorted(rows.items()):
+        total = lambda k: int(sum(x[k] for x in r))
+        mid = lambda k: median(x[k] for x in r)
+        print(json.dumps({'case': size, 'arm': arm, 'trials': len(r), 'passes': total('passed'), 'calls': total('edits'), 'refused': total('failed'),
+                          'seconds': round(mid('seconds'), 1), 'cost': round(mid('cost'), 5), 'tokens': round(mid('input'))}))
+    sys.exit()
 
 print(f"{'run':22}{'arm':10}{'size':8}{'pass':>7}{'clean':>7}{'edits':>7}{'hashline':>10}{'failed':>13}{'reads':>7}{'steps':>7}{'input':>9}{'output':>8}{'cost $':>9}{'sec':>6}")
 order = ['small', 'medium', 'large', 'all']
