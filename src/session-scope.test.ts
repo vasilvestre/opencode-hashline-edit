@@ -27,7 +27,7 @@ function makeHarness(options: Record<string, unknown> = {}) {
   }
   const editor = {
     add(tool: any) {
-      tools[tool.name] = tool
+      tools[tool.options?.namespace ? `${tool.options.namespace}_${tool.name}` : tool.name] = tool
     },
     update(id: string, update: (tool: any) => void) {
       update(tools[id])

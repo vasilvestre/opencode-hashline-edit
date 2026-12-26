@@ -31,11 +31,11 @@ export default Plugin.define({
         };
         const registration = await ctx.tool.transform((editor) => {
             editor.add({
-                name: HASHLINE_EDIT_TOOL_NAME,
+                name: "edit",
                 description: HASHLINE_EDIT_DESCRIPTION,
                 // Native, not code-mode: a tool the model only reaches through
                 // `execute` gets ignored next to `edit`.
-                options: { codemode: false },
+                options: { namespace: "hashline", codemode: false },
                 input: {
                     type: "object",
                     properties: {

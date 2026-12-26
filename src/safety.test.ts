@@ -32,7 +32,7 @@ async function setupTools() {
     options: {},
     tool: {
       transform: async (callback: any) => {
-        callback({ add: (tool: any) => (tools[tool.name] = tool), update: (id: string, update: any) => update(tools[id]) })
+        callback({ add: (tool: any) => (tools[tool.options?.namespace ? `${tool.options.namespace}_${tool.name}` : tool.name] = tool), update: (id: string, update: any) => update(tools[id]) })
         return registration
       },
     },
